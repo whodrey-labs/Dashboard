@@ -36,4 +36,5 @@ export const journalFeedbackTemplate = {
   capacity: null,
   feedback: "",
   personalGoals: "",
+  weeklyLearnings: "",
 };

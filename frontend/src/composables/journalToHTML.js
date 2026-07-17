@@ -88,20 +88,24 @@ function notesToHtml(entry) {
 function feedbackToHtml(feedback = {}) {
   const feedbackFields = [
     {
-      label: "Activité préférée",
+      label: "Les points positifs",
       value: feedback.favoriteActivity,
     },
     {
-      label: "Activité la moins aimée",
+      label: "Difficultés rencontrées",
       value: feedback.leastFavoriteActivity,
     },
     {
-      label: "Feedback",
+      label: "Mon ressenti au travail",
       value: feedback.feedback,
     },
     {
-      label: "Objectifs personnels",
+      label: "Pour la semaine prochaine",
       value: feedback.personalGoals,
+    },
+    {
+      label: "Ce que j'ai appris cette semaine",
+      value: feedback.weeklyLearnings,
     },
   ];
 

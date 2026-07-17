@@ -144,14 +144,14 @@ function updateEntryActivities(entry, activitiesText) {
         <v-col cols="12" md="6">
           <v-textarea
             v-model="props.journal.content.feedback.favoriteActivity"
-            label="Activité préférée"
+            label="Les points positifs"
           />
         </v-col>
 
         <v-col cols="12" md="6">
           <v-textarea
             v-model="props.journal.content.feedback.leastFavoriteActivity"
-            label="Activité la moins aimée"
+            label="Difficultés rencontrées"
           />
         </v-col>
 
@@ -183,17 +183,24 @@ function updateEntryActivities(entry, activitiesText) {
           />
         </v-col>
 
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <v-textarea
             v-model="props.journal.content.feedback.feedback"
-            label="Feedback"
+            label="Mon ressenti au travail"
           />
         </v-col>
 
-        <v-col cols="12" md="6">
+        <v-col cols="12" md="4">
           <v-textarea
             v-model="props.journal.content.feedback.personalGoals"
-            label="Objectifs personnels"
+            label="Pour la semaine prochaine"
+          />
+        </v-col>
+
+        <v-col cols="12" md="4">
+          <v-textarea
+            v-model="props.journal.content.feedback.weeklyLearnings"
+            label="Ce que j'ai appris cette semaine"
           />
         </v-col>
       </v-row>
