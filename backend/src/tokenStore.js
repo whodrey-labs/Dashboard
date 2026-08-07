@@ -1,4 +1,4 @@
-import { MongoClient } from "mongodb";
+import { getMongoCollection } from "./mongoClient.js";
 
 const GOOGLE_CONNECTION_ID = "google-calendar";
 
@@ -18,27 +18,13 @@ export class TokenStore {
     this.uri = uri;
     this.databaseName = databaseName;
     this.collectionName = googleConnectionsCollection;
-    this.clientPromise = null;
-  }
-
-  async client() {
-    if (!this.clientPromise) {
-      this.clientPromise = MongoClient.connect(this.uri, {
-        ignoreUndefined: true,
-      });
-    }
-
-    try {
-      return await this.clientPromise;
-    } catch (error) {
-      this.clientPromise = null;
-      throw error;
-    }
   }
 
   async collection() {
-    const client = await this.client();
-    return client.db(this.databaseName).collection(this.collectionName);
+    return getMongoCollection(
+      { uri: this.uri, databaseName: this.databaseName },
+      this.collectionName,
+    );
   }
 
   async read() {

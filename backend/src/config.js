@@ -57,5 +57,6 @@ export const config = {
     googleConnectionsCollection:
       process.env.MONGODB_GOOGLE_CONNECTIONS_COLLECTION ??
       "google_connections",
+    journalsCollection: process.env.MONGODB_JOURNALS_COLLECTION ?? "journals",
   },
 };

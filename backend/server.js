@@ -10,11 +10,13 @@ import {
   verifyOAuthState,
 } from "./src/googleOAuth.js";
 import { TokenStore } from "./src/tokenStore.js";
+import { JournalRepository } from "./src/journalRepository.js";
 
 // Express entry point for the backend API.
 // The frontend can call these routes once it needs Google Calendar data.
 const app = express();
 const tokenStore = new TokenStore(config.mongo);
+const journalRepository = new JournalRepository(config.mongo);
 
 app.use(
   cors({
@@ -30,6 +32,77 @@ app.use(
   }),
 );
 app.use(express.json());
+
+app.get("/api/journals", async (req, res, next) => {
+  try {
+    res.json({ journals: await journalRepository.list() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/journals/:id", async (req, res, next) => {
+  try {
+    const journal = await journalRepository.findById(req.params.id);
+
+    if (!journal) {
+      res.status(404).json({ error: "Journal not found." });
+      return;
+    }
+
+    res.json({ journal });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/journals", async (req, res, next) => {
+  try {
+    const journal = await journalRepository.create(req.body);
+    res.status(201).json({ journal });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.patch("/api/journals/:id", async (req, res, next) => {
+  try {
+    const journal = await journalRepository.update(req.params.id, req.body);
+
+    if (!journal) {
+      res.status(404).json({ error: "Journal not found." });
+      return;
+    }
+
+    res.json({ journal });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.delete("/api/journals/:id", async (req, res, next) => {
+  try {
+    const deleted = await journalRepository.delete(req.params.id);
+
+    if (!deleted) {
+      res.status(404).json({ error: "Journal not found." });
+      return;
+    }
+
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/journals/import", async (req, res, next) => {
+  try {
+    const journals = Array.isArray(req.body) ? req.body : req.body?.journals;
+    res.json(await journalRepository.import(journals));
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Basic health route for Docker, uptime checks, or quick local verification.
 app.get("/health", (req, res) => {
@@ -127,7 +200,7 @@ app.get("/api/calendar/events", async (req, res, next) => {
 
 // Consistent JSON errors for the frontend.
 app.use((error, req, res, next) => {
-  const status = error.status || 500;
+  const status = error.status || (error.code === 11000 ? 409 : 500);
 
   if (status >= 500) {
     console.error(error);

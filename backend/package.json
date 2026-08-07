@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "check": "node --check server.js && node --check src/config.js && node --check src/googleOAuth.js && node --check src/tokenStore.js"
+    "check": "node --check server.js && node --check src/config.js && node --check src/googleOAuth.js && node --check src/tokenStore.js && node --check src/mongoClient.js && node --check src/journalRepository.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

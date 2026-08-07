@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, onMounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { onBeforeRouteLeave, useRoute } from "vue-router";
 import { useJournalStore } from "@/stores/journalStore";
 import JournalEdit from "@/components/JournalEdit.vue";
 import { copyJournalAsHTML } from "@/composables/journalToHTML";
@@ -92,8 +92,8 @@ function openJournalFromRoute() {
   }
 }
 
-onMounted(() => {
-  journalStore.ensureCurrentWeekJournal();
+onMounted(async function () {
+  await journalStore.initializeJournals();
   openJournalFromRoute();
 });
 
@@ -161,14 +161,35 @@ function normalizeJournalStatusValue(value) {
 }
 
 function updateJournalStatus(journal, completed) {
-  journal.completed = normalizeJournalStatusValue(completed);
-
-  journal.editedAt = new Date().toISOString();
+  journalStore.updateJournal(journal, {
+    completed: normalizeJournalStatusValue(completed),
+  });
 }
+
+async function closeEditDialog() {
+  await journalStore.flushPendingSaves();
+  isEditing.value = false;
+}
+
+onBeforeRouteLeave(async function () {
+  await journalStore.flushPendingSaves();
+});
 </script>
 
 <template>
   <v-container fluid>
+    <v-alert v-if="journalStore.isLoading" type="info" variant="tonal" class="mb-4">
+      Chargement des journaux…
+    </v-alert>
+
+    <v-alert v-if="journalStore.migrationMessage" type="info" variant="tonal" class="mb-4">
+      {{ journalStore.migrationMessage }}
+    </v-alert>
+
+    <v-alert v-if="journalStore.loadError || journalStore.saveError" type="error" variant="tonal" class="mb-4">
+      {{ journalStore.loadError || journalStore.saveError }}
+    </v-alert>
+
     <v-row no-gutters align="center" justify="space-between">
       <v-col cols="auto">
         <h1 class="text-primary">Journaux de travail</h1>
@@ -355,7 +376,8 @@ function updateJournalStatus(journal, completed) {
       <JournalEdit
         v-if="editingJournal"
         :journal="editingJournal"
-        @close="isEditing = false"
+        @change="journalStore.queueJournalSave($event)"
+        @close="closeEditDialog"
       />
     </v-dialog>
   </v-container>

@@ -61,3 +61,6 @@ volumes:
   backend_node_modules:
   frontend_node_modules:
   mongodb_data:
+    # Keep development data isolated from the production volume.
+    # `docker compose down -v` deletes named volumes and is destructive.
+    name: ${MONGODB_DEV_VOLUME_NAME:-dashboard_dev_mongodb_data}

@@ -62,8 +62,12 @@ const currentDayObjective = computed(() => {
   return morningRoutine?.objective?.trim() ?? "";
 });
 
-function openJournal() {
-  const journal = journalStore.ensureCurrentWeekJournal();
+async function openJournal() {
+  const journal = await journalStore.ensureCurrentWeekJournal();
+
+  if (!journal) {
+    return;
+  }
 
   router.push({
     path: "/journal",

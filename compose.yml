@@ -48,3 +48,6 @@ services:
 
 volumes:
   mongodb_data:
+    # This explicit name keeps using the existing production volume.
+    # `docker compose down -v` deletes named volumes and is destructive.
+    name: ${MONGODB_PROD_VOLUME_NAME:-dashboard_mongodb_data}

@@ -8,7 +8,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["close"]);
+const emit = defineEmits(["close", "change"]);
 
 const minRating = 1;
 const maxRating = 5;
@@ -17,6 +17,7 @@ watch(
   () => props.journal.content,
   () => {
     props.journal.editedAt = new Date().toISOString();
+    emit("change", props.journal);
   },
   { deep: true },
 );

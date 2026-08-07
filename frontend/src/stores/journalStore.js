@@ -1,6 +1,13 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import {
+  createJournal as createJournalRequest,
+  deleteJournal as deleteJournalRequest,
+  importJournals,
+  loadJournals as loadJournalsRequest,
+  updateJournal as updateJournalRequest,
+} from "@/api/journals";
+import {
   journalDayTemplate,
   journalDays,
   journalFeedbackTemplate,
@@ -15,6 +22,15 @@ export const useJournalStore = defineStore(
   "journal",
   () => {
     const journals = ref([]);
+    const isLoading = ref(false);
+    const isSaving = ref(false);
+    const loadError = ref("");
+    const saveError = ref("");
+    const migrationMessage = ref("");
+    const hasLoaded = ref(false);
+    const saveTimers = new Map();
+    const saveVersions = new Map();
+    let initializePromise = null;
 
     function findEntry(entries, key) {
       return entries?.find((entry) => entry.key === key);
@@ -203,7 +219,126 @@ export const useJournalStore = defineStore(
       };
     }
 
-    function ensureJournalForDate(date = new Date()) {
+    function replaceJournal(savedJournal) {
+      const normalizedJournal = normalizeJournal(savedJournal);
+      const existingJournal = journals.value.find(function (journal) {
+        return journal.id === normalizedJournal.id;
+      });
+
+      if (existingJournal) {
+        Object.assign(existingJournal, normalizedJournal);
+        return existingJournal;
+      }
+
+      journals.value.push(normalizedJournal);
+      return normalizedJournal;
+    }
+
+    function readLocalJournals() {
+      try {
+        const persisted = localStorage.getItem("journal");
+
+        if (!persisted) {
+          return { raw: null, journals: [] };
+        }
+
+        const data = JSON.parse(persisted);
+        return {
+          raw: persisted,
+          journals: Array.isArray(data?.journals) ? data.journals : [],
+        };
+      } catch (error) {
+        return { raw: null, journals: [] };
+      }
+    }
+
+    async function importLocalJournals() {
+      if (localStorage.getItem("journalMongoMigrationCompleted") === "true") {
+        return null;
+      }
+
+      const local = readLocalJournals();
+
+      if (!local.journals.length) {
+        return null;
+      }
+
+      if (!localStorage.getItem("journalLocalBackupBeforeMongoMigration")) {
+        localStorage.setItem(
+          "journalLocalBackupBeforeMongoMigration",
+          local.raw,
+        );
+      }
+
+      migrationMessage.value = "Importation de vos journaux locaux…";
+      const result = await importJournals(local.journals);
+
+      if (result.failed > 0) {
+        migrationMessage.value = "Certains journaux locaux n’ont pas pu être importés.";
+        return result;
+      }
+
+      localStorage.setItem("journalMongoMigrationCompleted", "true");
+      migrationMessage.value = "Vos journaux locaux ont été importés.";
+      return result;
+    }
+
+    async function loadJournals() {
+      isLoading.value = true;
+      loadError.value = "";
+
+      try {
+        await importLocalJournals();
+        const loadedJournals = await loadJournalsRequest();
+        journals.value = loadedJournals.map(normalizeJournal);
+        hasLoaded.value = true;
+        return journals.value;
+      } catch (error) {
+        loadError.value = "Impossible de charger les journaux depuis le serveur.";
+        throw error;
+      } finally {
+        isLoading.value = false;
+      }
+    }
+
+    async function initializeJournals() {
+      if (!initializePromise) {
+        initializePromise = loadJournals()
+          .then(async function () {
+            await ensureCurrentWeekJournal();
+          })
+          .catch(function () {
+            return null;
+          });
+      }
+
+      return initializePromise;
+    }
+
+    async function createJournal(date = new Date()) {
+      const journal = createNewJournal(date);
+      isSaving.value = true;
+      saveError.value = "";
+
+      try {
+        return replaceJournal(await createJournalRequest(journal));
+      } catch (error) {
+        saveError.value = "Impossible d’enregistrer le nouveau journal.";
+        throw error;
+      } finally {
+        isSaving.value = false;
+      }
+    }
+
+    async function ensureJournalForDate(date = new Date()) {
+      if (!hasLoaded.value) {
+        await initializeJournals();
+      }
+
+      if (!hasLoaded.value) {
+        return null;
+      }
+
       normalizeJournalsToCurrentTemplate();
 
       const weekNumber = getIsoWeek(date);
@@ -217,14 +352,99 @@ export const useJournalStore = defineStore(
         return existingJournal;
       }
 
-      const journal = createNewJournal(date);
-      journals.value.push(journal);
+      return createJournal(date);
+    }
 
+    async function ensureCurrentWeekJournal() {
+      return ensureJournalForDate(new Date());
+    }
+
+    async function saveJournal(journal, version = saveVersions.get(journal?.id)) {
+      if (!journal?.id) {
+        return journal;
+      }
+
+      isSaving.value = true;
+      saveError.value = "";
+
+      try {
+        const savedJournal = await updateJournalRequest(journal.id, journal);
+
+        if (saveVersions.get(journal.id) === version) {
+          return replaceJournal(savedJournal);
+        }
+
+        return journal;
+      } catch (error) {
+        if (saveVersions.get(journal.id) === version) {
+          saveError.value = "Impossible d’enregistrer vos modifications. Elles restent visibles dans cette page.";
+        }
+        throw error;
+      } finally {
+        isSaving.value = false;
+      }
+    }
+
+    function queueJournalSave(journal) {
+      if (!journal?.id) {
+        return;
+      }
+
+      const version = (saveVersions.get(journal.id) ?? 0) + 1;
+      saveVersions.set(journal.id, version);
+      clearTimeout(saveTimers.get(journal.id));
+      saveTimers.set(
+        journal.id,
+        setTimeout(function () {
+          saveTimers.delete(journal.id);
+          saveJournal(journal, version).catch(function () {});
+        }, 750),
+      );
+    }
+
+    async function flushPendingSaves() {
+      const journalsToSave = [];
+
+      for (const [id, timer] of saveTimers) {
+        clearTimeout(timer);
+        saveTimers.delete(id);
+        const journal = journals.value.find(function (item) {
+          return item.id === id;
+        });
+
+        if (journal) {
+          journalsToSave.push(saveJournal(journal, saveVersions.get(id)));
+        }
+      }
+
+      await Promise.allSettled(journalsToSave);
+    }
+
+    async function updateJournal(journal, changes = {}) {
+      Object.assign(journal, changes, { editedAt: new Date().toISOString() });
+      queueJournalSave(journal);
       return journal;
     }
 
-    function ensureCurrentWeekJournal() {
-      return ensureJournalForDate(new Date());
+    async function deleteJournal(journal) {
+      if (!journal?.id) {
+        return;
+      }
+
+      isSaving.value = true;
+      saveError.value = "";
+
+      try {
+        await deleteJournalRequest(journal.id);
+        journals.value = journals.value.filter(function (item) {
+          return item.id !== journal.id;
+        });
+      } catch (error) {
+        saveError.value = "Impossible de supprimer le journal.";
+        throw error;
+      } finally {
+        isSaving.value = false;
+      }
     }
 
     /*
@@ -287,6 +507,12 @@ export const useJournalStore = defineStore(
     return {
       journals,
       newJournal,
+      isLoading,
+      isSaving,
+      loadError,
+      saveError,
+      migrationMessage,
+      hasLoaded,
 
       currentWeekJournal,
       currentDay,
@@ -297,12 +523,17 @@ export const useJournalStore = defineStore(
       totalJournalCount,
 
       createNewJournal,
+      createJournal,
+      updateJournal,
+      deleteJournal,
+      loadJournals,
+      importLocalJournals,
+      initializeJournals,
       ensureCurrentWeekJournal,
       ensureJournalForDate,
+      queueJournalSave,
+      flushPendingSaves,
       normalizeJournalsToCurrentTemplate,
     };
-  },
-  {
-    persist: true,
   },
 );
