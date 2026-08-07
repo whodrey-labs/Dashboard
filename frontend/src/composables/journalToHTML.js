@@ -25,7 +25,7 @@ function getEntryTime(entry) {
   return "";
 }
 
-function activitiesToHtml(activities = "", asList = false) {
+function activitiesToHtml(activities = "") {
   const activityText = Array.isArray(activities)
     ? activities.join("\n")
     : typeof activities === "string"
@@ -36,11 +36,7 @@ function activitiesToHtml(activities = "", asList = false) {
     return "<p></p>";
   }
 
-  if (asList) {
-    return notesToHtml({ notes: activityText });
-  }
-
-  return `<p>${escapeHtml(activityText).replaceAll("\n", "<br>")}</p>`;
+  return notesToHtml({ notes: activityText });
 }
 
 function notesToHtml(entry) {
@@ -152,10 +148,7 @@ export function journalToHTML(journal) {
           <tr>
             <td>${dayCell}</td>
             <td><p>${escapeHtml(getEntryTime(entry))}</p></td>
-            <td>${activitiesToHtml(
-              entry.activities,
-              entry.key === "morningRoutine",
-            )}</td>
+            <td>${activitiesToHtml(entry.activities)}</td>
             <td>${notesToHtml(entry)}</td>
           </tr>
         `;
