@@ -30,12 +30,6 @@ function getEntryActivitiesText(entry) {
   return (entry.activities ?? []).join("\n");
 }
 
-function getEntryActivityLines(entry) {
-  return getEntryActivitiesText(entry).split("\n").filter(function (activity) {
-    return activity.trim();
-  });
-}
-
 function getEntryTimeLabel(entry) {
   return entry.timeLabel ?? `${entry.startTime} - ${entry.endTime}`;
 }
@@ -87,20 +81,7 @@ function updateEntryActivities(entry, activitiesText) {
                 </td>
 
                 <td class="journal-table__activities">
-                  <div
-                    v-if="entry.key === 'morningRoutine'"
-                    class="journal-activities-list"
-                  >
-                    <p
-                      v-for="activity in getEntryActivityLines(entry)"
-                      :key="activity"
-                    >
-                      {{ activity }}
-                    </p>
-                  </div>
-
                   <v-textarea
-                    v-else
                     :model-value="getEntryActivitiesText(entry)"
                     auto-grow
                     density="compact"
@@ -249,25 +230,15 @@ function updateEntryActivities(entry, activitiesText) {
   vertical-align: top;
 }
 
-.journal-activities-list {
-  margin: 0;
-  padding: 8px 0;
-}
-
-.journal-activities-list p {
-  margin: 0;
-}
-
 .journal-objective {
-  align-items: center;
-  display: grid;
-  gap: 8px;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: block;
 }
 
 .journal-objective__label {
   color: rgb(var(--v-theme-tertiary));
+  display: block;
   font-weight: 600;
+  margin-bottom: 4px;
   white-space: nowrap;
 }
 

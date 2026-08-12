@@ -123,10 +123,9 @@ export const useJournalStore = defineStore(
           {
             ...getTemplateEntry("morningRoutine"),
             ...oldMorningRoutine,
-            activities: normalizeMorningRoutineActivities(
+            activities:
               oldMorningRoutine.activities ??
-                getTemplateEntry("morningRoutine").activities,
-            ),
+              getTemplateEntry("morningRoutine").activities,
             objective: oldMorningRoutine.objective ?? "",
             notes: oldMorningRoutine.notes ?? "",
           },
@@ -199,6 +198,14 @@ export const useJournalStore = defineStore(
       const weekNumber = getIsoWeek(date);
       const year = getIsoWeekYear(date);
       const now = new Date().toISOString();
+      const previousWeekDate = new Date(date);
+      previousWeekDate.setDate(previousWeekDate.getDate() - 7);
+      const previousJournal = journals.value.find(function (journal) {
+        return (
+          journal.weekNumber === getIsoWeek(previousWeekDate) &&
+          journal.year === getIsoWeekYear(previousWeekDate)
+        );
+      });
 
       return {
         name: `Journal de travail S${weekNumber}`,
@@ -209,10 +216,28 @@ export const useJournalStore = defineStore(
         editedAt: now,
 
         content: {
-          days: journalDays.map((day) => ({
-            ...day,
-            entries: structuredClone(journalDayTemplate),
-          })),
+          days: journalDays.map(function (day) {
+            const previousDay = previousJournal?.content?.days?.find(
+              function (previousDay) {
+                return previousDay.name === day.name;
+              },
+            );
+            const previousMorningRoutine = findEntry(
+              previousDay?.entries,
+              "morningRoutine",
+            );
+            const entries = structuredClone(journalDayTemplate);
+            const morningRoutine = findEntry(entries, "morningRoutine");
+
+            if (previousMorningRoutine?.activities !== undefined) {
+              morningRoutine.activities = previousMorningRoutine.activities;
+            }
+
+            return {
+              ...day,
+              entries,
+            };
+          }),
 
           feedback: structuredClone(journalFeedbackTemplate),
         },
